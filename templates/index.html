@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Secure Email Authentication Gateway</title>
+  <style>
+    :root { color-scheme: light; --ink:#172033; --muted:#64748b; --line:#dbe2ea; --blue:#1d4ed8; }
+    * { box-sizing:border-box; }
+    body { margin:0; font:15px/1.5 system-ui,-apple-system,Segoe UI,sans-serif; color:var(--ink); background:#f4f7fb; }
+    main { max-width:1000px; margin:36px auto; padding:0 18px; }
+    .panel { background:white; border:1px solid var(--line); border-radius:14px; padding:22px; margin:16px 0; box-shadow:0 3px 12px #0f172a0a; }
+    h1 { margin:0 0 6px; font-size:28px; } h2 { margin:0 0 12px; font-size:19px; }
+    .muted { color:var(--muted); } textarea { width:100%; min-height:250px; padding:13px; border:1px solid #cbd5e1; border-radius:9px; font:13px/1.5 ui-monospace,monospace; }
+    button { margin-top:12px; padding:11px 18px; border:0; border-radius:8px; background:var(--blue); color:white; font-weight:650; cursor:pointer; }
+    .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(190px,1fr)); gap:12px; }
+    .result { border:1px solid var(--line); border-radius:10px; padding:14px; }
+    .status { display:inline-block; padding:3px 9px; border-radius:999px; background:#e2e8f0; font-weight:700; text-transform:uppercase; font-size:12px; }
+    .pass { background:#dcfce7; color:#166534; } .fail { background:#fee2e2; color:#991b1b; }
+    .softfail,.temperror,.permerror { background:#fef3c7; color:#92400e; }
+    .warning { background:#fffbeb; border-left:4px solid #d97706; padding:10px 13px; margin:8px 0; }
+    code { overflow-wrap:anywhere; } dt { color:var(--muted); font-size:12px; } dd { margin:0 0 10px; overflow-wrap:anywhere; }
+    @media(max-width:600px){ main{margin:18px auto} .panel{padding:16px} h1{font-size:23px} }
+  </style>
+</head>
+<body>
+<main>
+  <section class="panel">
+    <h1>Secure Email Authentication Gateway</h1>
+    <p class="muted">Paste the raw header of a received email to summarize SPF, DKIM, and DMARC results.</p>
+    <form method="post">
+      <label for="headers"><strong>Raw email headers</strong></label>
+      <textarea id="headers" name="headers" placeholder="From: sender@example.com&#10;Return-Path: ...&#10;Authentication-Results: mx.example.net; spf=pass ...">{{ raw_headers }}</textarea>
+      <button type="submit">Analyze authentication</button>
+    </form>
+    <p class="muted"><strong>Privacy:</strong> This local lab processes the submitted header in the application. Avoid pasting confidential headers into public deployments.</p>
+  </section>
+
+  {% if error %}
+  <section class="panel"><div class="warning">{{ error }}</div></section>
+  {% endif %}
+
+  {% if report %}
+  <section class="panel">
+    <h2>Authentication summary</h2>
+    <div class="grid">
+      {% for method in ["spf", "dkim", "dmarc"] %}
+      <div class="result">
+        <strong>{{ method|upper }}</strong><br>
+        <span class="status {{ report.results[method].result }}">{{ report.results[method].result }}</span>
+        <p class="muted">Domain: {{ report.results[method].domain or "Not reported" }}</p>
+      </div>
+      {% endfor %}
+    </div>
+  </section>
+  <section class="panel">
+    <h2>Message identity</h2>
+    <dl>
+      <dt>From</dt><dd>{{ report.from or "Not found" }}</dd>
+      <dt>From domain</dt><dd>{{ report.from_domain or "Not found" }}</dd>
+      <dt>Return-Path</dt><dd>{{ report.return_path or "Not found" }}</dd>
+      <dt>Return-Path domain</dt><dd>{{ report.return_path_domain or "Not found" }}</dd>
+      <dt>DKIM-Signature header present</dt><dd>{{ "Yes" if report.dkim_signature_present else "No" }}</dd>
+      <dt>Authentication service IDs</dt><dd>{{ report.authserv_ids|join(", ") or "Not found" }}</dd>
+    </dl>
+  </section>
+  <section class="panel">
+    <h2>Exact-domain alignment hints</h2>
+    <p>SPF exact match with From domain: <strong>{{ "Yes" if report.alignment.spf_exact_from_domain else "No / unknown" }}</strong></p>
+    <p>DKIM exact match with From domain: <strong>{{ "Yes" if report.alignment.dkim_exact_from_domain else "No / unknown" }}</strong></p>
+    <p class="muted">{{ report.alignment.note }}</p>
+  </section>
+  <section class="panel">
+    <h2>Warnings and interpretation</h2>
+    {% for warning in report.warnings %}<div class="warning">{{ warning }}</div>{% endfor %}
+    <p class="muted">This tool reports values stated in the header; it does not cryptographically validate the message or perform live DNS checks.</p>
+  </section>
+  {% endif %}
+</main>
+</body>
+</html>
